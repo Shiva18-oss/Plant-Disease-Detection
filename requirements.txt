@@ -1,0 +1,11 @@
+Flask==2.3.3
+numpy==1.24.3
+opencv-python==4.8.0.76
+Pillow==10.0.0
+tensorflow==2.13.0
+keras==2.13.1
+IPython==8.14.0
+scipy==1.11.2
+matplotlib==3.7.2
+seaborn==0.12.2
+Werkzeug==2.3.7

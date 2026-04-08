@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
+<meta http-equiv="Pragma" content="no-cache"/>
+<meta http-equiv="Expires" content="0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeafScan v5 — Plant Disease Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg: #0a0f0a;
+  --surface: #111811;
+  --surface2: #182018;
+  --border: rgba(120,200,80,0.15);
+  --green: #78c850;
+  --green-dim: rgba(120,200,80,0.08);
+  --green-glow: rgba(120,200,80,0.25);
+  --red: #e05252;
+  --red-dim: rgba(224,82,82,0.08);
+  --yellow: #e0c040;
+  --text: #e8f0e0;
+  --muted: #6a8060;
+  --white: #ffffff;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Background ── */
+.bg-pattern {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 10% 0%, rgba(120,200,80,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 90% 100%, rgba(60,120,40,0.07) 0%, transparent 60%);
+}
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(120,200,80,0.03) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(120,200,80,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── Layout ── */
+.wrapper { position: relative; z-index: 1; }
+
+/* ── Header ── */
+header {
+  padding: 28px 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,15,10,0.8);
+}
+.logo {
+  display: flex; align-items: center; gap: 12px;
+}
+.logo-icon {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--green), #4a9030);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.logo-text {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.5rem;
+  color: var(--white);
+}
+.logo-text span { color: var(--green); }
+.badge {
+  font-size: 0.7rem; font-weight: 600;
+  background: var(--green-dim);
+  border: 1px solid var(--border);
+  color: var(--green);
+  padding: 4px 10px; border-radius: 20px;
+}
+nav { display: flex; gap: 8px; }
+nav a {
+  color: var(--muted); text-decoration: none;
+  font-size: 0.875rem; font-weight: 500;
+  padding: 8px 16px; border-radius: 8px;
+  transition: all 0.2s;
+}
+nav a:hover, nav a.active { color: var(--green); background: var(--green-dim); }
+
+/* ── Hero ── */
+.hero {
+  text-align: center;
+  padding: 80px 40px 60px;
+}
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 0.8rem; font-weight: 600; letter-spacing: 0.1em;
+  color: var(--green); text-transform: uppercase;
+  margin-bottom: 24px;
+}
+.hero-tag::before, .hero-tag::after {
+  content: ''; flex: 1; width: 40px; height: 1px;
+  background: var(--green); opacity: 0.4;
+}
+.hero h1 {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(2.4rem, 5vw, 4rem);
+  line-height: 1.1;
+  color: var(--white);
+  margin-bottom: 20px;
+}
+.hero h1 em { color: var(--green); font-style: italic; }
+.hero p {
+  max-width: 520px; margin: 0 auto 40px;
+  color: var(--muted); font-size: 1.05rem; line-height: 1.7;
+}
+.stats {
+  display: flex; gap: 40px; justify-content: center; flex-wrap: wrap;
+  margin-bottom: 60px;
+}
+.stat { text-align: center; }
+.stat-num {
+  font-family: 'DM Serif Display', serif;
+  font-size: 2rem; color: var(--green);
+}
+.stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+/* ── Tabs ── */
+.tabs {
+  display: flex; gap: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 4px;
+  max-width: 360px; margin: 0 auto 40px;
+}
+.tab-btn {
+  flex: 1; padding: 10px 20px;
+  border: none; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.9rem; font-weight: 500;
+  cursor: pointer; transition: all 0.25s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.tab-btn.active {
+  background: var(--green);
+  color: #0a0f0a;
+}
+
+/* ── Main Panels ── */
+.panel-wrap {
+  max-width: 900px; margin: 0 auto;
+  padding: 0 24px 80px;
+}
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── Image Upload ── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  padding: 60px 30px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--green);
+  background: var(--green-dim);
+}
+.upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+.upload-icon { font-size: 3.5rem; margin-bottom: 16px; }
+.upload-zone h3 { font-size: 1.2rem; color: var(--white); margin-bottom: 8px; }
+.upload-zone p { color: var(--muted); font-size: 0.875rem; }
+.upload-hint {
+  margin-top: 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.8rem; color: var(--green); font-weight: 500;
+}
+
+.preview-wrap {
+  display: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.preview-top {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.preview-top span { color: var(--muted); font-size: 0.85rem; }
+.btn-reset {
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); padding: 6px 14px;
+  border-radius: 8px; font-size: 0.8rem;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-reset:hover { border-color: var(--red); color: var(--red); }
+#img-preview {
+  width: 100%; max-height: 420px; object-fit: contain;
+  display: block; background: #070c07;
+}
+.preview-actions {
+  padding: 20px;
+  display: flex; gap: 12px;
+}
+.btn-primary {
+  flex: 1; padding: 14px 24px;
+  background: linear-gradient(135deg, var(--green), #56a030);
+  color: #0a0f0a; border: none;
+  border-radius: 12px; font-family: 'DM Sans', sans-serif;
+  font-size: 1rem; font-weight: 600;
+  cursor: pointer; transition: all 0.3s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--green-glow); }
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* ── Video Panel ── */
+.video-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.video-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.video-header h3 { font-size: 1rem; color: var(--white); }
+.live-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.8rem; color: var(--red); font-weight: 600;
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.8); }
+}
+.video-container { position: relative; background: #070c07; }
+#video-feed {
+  width: 100%; display: block;
+  max-height: 480px; object-fit: cover;
+}
+#video-canvas { display: none; }
+.video-overlay {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10,15,10,0.7);
+  backdrop-filter: blur(4px);
+}
+.video-overlay.hidden { display: none; }
+.overlay-content { text-align: center; }
+.overlay-icon { font-size: 3rem; margin-bottom: 12px; }
+.overlay-content h3 { font-size: 1.1rem; color: var(--white); margin-bottom: 8px; }
+.overlay-content p { color: var(--muted); font-size: 0.875rem; }
+
+/* Upload Video */
+.video-upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  padding: 40px; text-align: center;
+  background: var(--surface2);
+  cursor: pointer; position: relative;
+  transition: all 0.3s; margin-top: 12px;
+}
+.video-upload-zone:hover { border-color: var(--green); background: var(--green-dim); }
+.video-upload-zone input { position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%; }
+
+.video-controls {
+  padding: 16px 20px;
+  display: flex; gap: 10px; flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+}
+.btn-cam {
+  padding: 10px 20px;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface2); color: var(--text);
+  font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-cam:hover { border-color: var(--green); color: var(--green); }
+.btn-cam.active { background: var(--green); color: #0a0f0a; border-color: var(--green); }
+.btn-cam:disabled { opacity: 0.4; cursor: not-allowed; }
+.scan-freq {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 0.8rem; color: var(--muted);
+}
+.scan-freq select {
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); padding: 6px 10px; border-radius: 8px;
+  font-family: 'DM Sans', sans-serif; font-size: 0.8rem;
+}
+
+/* ── Result Card ── */
+.result-card {
+  display: none;
+  margin-top: 20px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  animation: slideUp 0.4s ease;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.result-card.healthy { border-color: rgba(120,200,80,0.4); }
+.result-card.diseased { border-color: rgba(224,82,82,0.4); }
+
+.result-header {
+  padding: 20px 24px;
+  display: flex; align-items: center; gap: 16px;
+}
+.result-card.healthy .result-header { background: rgba(120,200,80,0.08); }
+.result-card.diseased .result-header { background: rgba(224,82,82,0.08); }
+
+.result-icon { font-size: 2.5rem; }
+.result-title { flex: 1; }
+.result-title h2 { font-size: 1.3rem; color: var(--white); margin-bottom: 4px; }
+.result-title p { font-size: 0.85rem; color: var(--muted); }
+.severity-badge {
+  padding: 6px 14px; border-radius: 20px;
+  font-size: 0.8rem; font-weight: 600;
+}
+.sev-none { background: rgba(120,200,80,0.15); color: var(--green); border: 1px solid rgba(120,200,80,0.3); }
+.sev-moderate { background: rgba(224,192,64,0.15); color: var(--yellow); border: 1px solid rgba(224,192,64,0.3); }
+.sev-high { background: rgba(224,82,82,0.15); color: var(--red); border: 1px solid rgba(224,82,82,0.3); }
+.sev-critical { background: rgba(180,40,40,0.2); color: #ff6060; border: 1px solid rgba(180,40,40,0.4); }
+
+.result-body { padding: 24px; background: var(--surface); }
+.result-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 12px; margin-bottom: 20px;
+}
+.result-item {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px 16px;
+}
+.result-item label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.result-item span { display: block; font-size: 1rem; font-weight: 600; color: var(--white); margin-top: 4px; }
+
+.confidence-section { margin-bottom: 20px; }
+.conf-label { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.conf-label span { font-size: 0.85rem; color: var(--muted); }
+.conf-label strong { color: var(--white); }
+.conf-bar { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+.conf-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--green), #56a030);
+  transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.result-card.diseased .conf-fill { background: linear-gradient(90deg, var(--red), #c03030); }
+
+.treatment-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px;
+}
+.treatment-box h4 {
+  font-size: 0.8rem; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--muted);
+  margin-bottom: 8px;
+}
+.treatment-box p { font-size: 0.9rem; line-height: 1.6; color: var(--text); }
+
+/* ── Loading ── */
+.loading-wrap {
+  display: none;
+  text-align: center; padding: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  margin-top: 20px;
+}
+.scanner {
+  width: 60px; height: 60px; margin: 0 auto 16px;
+  border: 3px solid var(--border);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-wrap p { color: var(--muted); font-size: 0.9rem; }
+.loading-dots::after {
+  content: ''; animation: dots 1.5s steps(4, end) infinite;
+}
+@keyframes dots {
+  0%, 100% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+}
+
+/* ── Error ── */
+.error-box {
+  display: none; margin-top: 16px;
+  padding: 16px; border-radius: 12px;
+  background: rgba(224,82,82,0.08);
+  border: 1px solid rgba(224,82,82,0.3);
+  color: var(--red); font-size: 0.875rem;
+}
+
+/* ── History ── */
+.history-section {
+  max-width: 900px; margin: 0 auto;
+  padding: 0 24px 80px;
+}
+.section-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: 1.6rem; color: var(--white);
+  margin-bottom: 20px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.btn-clear {
+  font-size: 0.8rem; font-family: 'DM Sans', sans-serif;
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); padding: 6px 14px;
+  border-radius: 8px; cursor: pointer; transition: all 0.2s;
+}
+.btn-clear:hover { border-color: var(--red); color: var(--red); }
+.history-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.history-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden;
+  cursor: pointer; transition: all 0.2s;
+}
+.history-item:hover { border-color: var(--green); transform: translateY(-2px); }
+.history-item img { width: 100%; height: 120px; object-fit: cover; }
+.history-item-info { padding: 10px 12px; }
+.history-item-info .plant { font-size: 0.85rem; font-weight: 600; color: var(--white); }
+.history-item-info .disease { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.history-item-info .conf { font-size: 0.75rem; color: var(--green); margin-top: 4px; }
+.history-empty {
+  text-align: center; padding: 40px;
+  color: var(--muted); font-size: 0.9rem;
+  background: var(--surface);
+  border: 1px dashed var(--border); border-radius: 16px;
+}
+
+/* ── Footer ── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 30px 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  color: var(--muted); font-size: 0.8rem;
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  header { padding: 16px 20px; }
+  nav { display: none; }
+  .hero { padding: 50px 20px 40px; }
+  .panel-wrap, .history-section { padding: 0 16px 60px; }
+  .result-grid { grid-template-columns: 1fr; }
+  .video-controls { flex-direction: column; }
+  .scan-freq { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="bg-pattern"></div>
+<div class="bg-grid"></div>
+
+<div class="wrapper">
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌿</div>
+    <span class="logo-text">Leaf<span>Scan</span></span>
+    <!-- <span class="badge">AI Powered</span> -->
+  </div>
+  <nav>
+    <a href="#detect" class="active" onclick="scrollToDetect()">Detect</a>
+    <a href="#history" onclick="scrollToHistory()">History</a>
+  </nav>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-tag">🔬 Deep Learning • Computer Vision</div>
+  <h1>Detect Plant Diseases<br/>with <em>AI Precision</em></h1>
+  <p>Upload a leaf photo or use your camera for real-time disease detection across {{ num_classes }} plant disease classes.</p>
+  <div class="stats">
+    <div class="stat"><div class="stat-num">{{ num_classes }}</div><div class="stat-label">Disease Classes</div></div>
+    <div class="stat"><div class="stat-num">14+</div><div class="stat-label">Plant Species</div></div>
+    <div class="stat"><div class="stat-num">Real-time</div><div class="stat-label">Video Detection</div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('image')">🖼️ Image</button>
+    <button class="tab-btn" onclick="switchTab('camera')">📷 Camera</button>
+    <button class="tab-btn" onclick="switchTab('video')">🎬 Video</button>
+  </div>
+</section>
+
+<!-- Panels -->
+<div class="panel-wrap" id="detect">
+
+  <!-- IMAGE PANEL -->
+  <div class="panel active" id="panel-image">
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="img-file" accept="image/*" onchange="handleImageUpload(event)"/>
+      <div class="upload-icon">🍃</div>
+      <h3>Drop your leaf image here</h3>
+      <p>Supports JPG, PNG, JPEG, WEBP</p>
+      <div class="upload-hint">⬆ Click to browse files</div>
+    </div>
+
+    <div class="preview-wrap" id="preview-wrap">
+      <div class="preview-top">
+        <span id="filename-label">image.jpg</span>
+        <button class="btn-reset" onclick="resetImage()">✕ Remove</button>
+      </div>
+      <img id="img-preview" src="" alt="Preview"/>
+      <div class="preview-actions">
+        <button class="btn-primary" id="predict-btn" onclick="clearImg();predictImage()" disabled>
+          🔍 Analyze Leaf
+        </button>
+      </div>
+    </div>
+
+    <div class="loading-wrap" id="img-loading">
+      <div class="scanner"></div>
+      <p>Scanning leaf<span class="loading-dots"></span></p>
+    </div>
+    <div class="error-box" id="img-error"></div>
+    <div class="result-card" id="img-result"></div>
+  </div>
+
+  <!-- CAMERA PANEL -->
+  <div class="panel" id="panel-camera">
+    <div class="video-wrap">
+      <div class="video-header">
+        <h3>Live Camera Detection</h3>
+        <div class="live-badge" id="cam-live-badge" style="display:none">
+          <div class="live-dot"></div> LIVE
+        </div>
+      </div>
+      <div class="video-container">
+        <video id="video-feed" autoplay muted playsinline></video>
+        <canvas id="video-canvas"></canvas>
+        <div class="video-overlay" id="cam-overlay">
+          <div class="overlay-content">
+            <div class="overlay-icon">📷</div>
+            <h3>Camera not started</h3>
+            <p>Click "Start Camera" below to begin real-time detection</p>
+          </div>
+        </div>
+      </div>
+      <div class="video-controls">
+        <button class="btn-cam" id="cam-start-btn" onclick="startCamera()">▶ Start Camera</button>
+        <button class="btn-cam" id="cam-stop-btn" onclick="stopCamera()" disabled>⏹ Stop</button>
+        <button class="btn-cam" id="cam-capture-btn" onclick="captureFrame()" disabled>📸 Capture</button>
+        <div class="scan-freq">
+          Auto-scan every
+          <select id="scan-interval" onchange="updateInterval()">
+            <option value="2000">2s</option>
+            <option value="3000" selected>3s</option>
+            <option value="5000">5s</option>
+            <option value="0">Off</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="loading-wrap" id="cam-loading">
+      <div class="scanner"></div>
+      <p>Scanning<span class="loading-dots"></span></p>
+    </div>
+    <div class="error-box" id="cam-error"></div>
+    <div class="result-card" id="cam-result"></div>
+  </div>
+
+  <!-- VIDEO PANEL -->
+  <div class="panel" id="panel-video">
+    <div class="video-wrap">
+      <div class="video-header">
+        <h3>Video File Analysis</h3>
+        <span style="font-size:0.8rem;color:var(--muted)">Frame-by-frame detection</span>
+      </div>
+      <div class="video-container">
+        <video id="uploaded-video" controls style="width:100%;display:none;max-height:420px;background:#070c07;"></video>
+        <canvas id="vid-canvas" style="display:none;"></canvas>
+        <div class="video-overlay" id="vid-overlay">
+          <div class="overlay-content">
+            <div class="overlay-icon">🎬</div>
+            <h3>No video loaded</h3>
+            <p>Upload a video file below</p>
+          </div>
+        </div>
+      </div>
+      <div style="padding:16px 20px;">
+        <div class="video-upload-zone">
+          <input type="file" id="vid-file" accept="video/*" onchange="handleVideoUpload(event)"/>
+          <div style="font-size:2rem;margin-bottom:8px">🎥</div>
+          <p style="color:var(--muted);font-size:0.875rem">Upload MP4, AVI, MOV video</p>
+        </div>
+      </div>
+      <div class="video-controls">
+        <button class="btn-cam" id="vid-scan-btn" onclick="scanVideoFrame()" disabled>🔍 Scan Current Frame</button>
+        <button class="btn-cam" id="vid-auto-btn" onclick="toggleVideoAuto()">⏵ Auto Scan</button>
+        <div class="scan-freq">
+          Every <select id="vid-interval">
+            <option value="1000">1s</option>
+            <option value="2000" selected>2s</option>
+            <option value="3000">3s</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="loading-wrap" id="vid-loading">
+      <div class="scanner"></div>
+      <p>Analyzing frame<span class="loading-dots"></span></p>
+    </div>
+    <div class="error-box" id="vid-error"></div>
+    <div class="result-card" id="vid-result"></div>
+  </div>
+
+</div><!-- /panel-wrap -->
+
+<!-- History -->
+<section class="history-section" id="history">
+  <div class="section-title">
+    <span>Scan History</span>
+    <button class="btn-clear" onclick="clearHistory()">Clear All</button>
+  </div>
+  <div class="history-grid" id="history-grid">
+    <div class="history-empty" id="history-empty">No scans yet. Upload a leaf image to get started!</div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <span>🌿 LeafScan — Plant Disease AI</span>
+  <span>Powered by TensorFlow & Flask</span>
+</footer>
+
+</div><!-- /wrapper -->
+
+<script>
+let currentTab = 'image';
+let selectedFile = null;
+let cameraStream = null;
+let cameraInterval = null;
+let videoAutoInterval = null;
+let videoAutoRunning = false;
+let history = [];
+
+// ── clear all image state ──
+function clearImg() {
+  ['img-error','img-result','img-loading'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.display = 'none';
+    el.style.background = '';
+    el.style.border = '';
+    el.style.color = '';
+    if (id !== 'img-loading') el.textContent = '';
+    if (id === 'img-result') el.innerHTML = '';
+  });
+}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['image','camera','video'][i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  if (tab !== 'camera') stopCamera();
+}
+
+function scrollToDetect() { document.getElementById('detect').scrollIntoView({behavior:'smooth'}); }
+function scrollToHistory() { document.getElementById('history').scrollIntoView({behavior:'smooth'}); }
+
+function handleImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  selectedFile = file;
+  document.getElementById('img-preview').src = URL.createObjectURL(file);
+  document.getElementById('filename-label').textContent = file.name;
+  document.getElementById('upload-zone').style.display = 'none';
+  document.getElementById('preview-wrap').style.display = 'block';
+  clearImg();
+  // ✅ Enable button only after image selected
+  const btn = document.getElementById('predict-btn');
+  btn.disabled = false;
+  btn.innerHTML = '🔍 Analyze Leaf';
+}
+
+function resetImage() {
+  selectedFile = null;
+  document.getElementById('img-file').value = '';
+  document.getElementById('upload-zone').style.display = 'block';
+  document.getElementById('preview-wrap').style.display = 'none';
+  clearImg();
+}
+
+async function predictImage() {
+  if (!selectedFile) return;
+  // ✅ Disable button to prevent double click
+  const btn = document.getElementById('predict-btn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Analyzing...';
+  clearImg();
+  document.getElementById('img-loading').style.display = 'block';
+  const form = new FormData();
+  form.append('file', selectedFile);
+  try {
+    const res = await fetch('/predict/image', { method:'POST', body: form });
+    document.getElementById('img-loading').style.display = 'none';
+    if (!res.ok) { showMsg('img-error', '❌ Server error. Please try again.', 'red'); return; }
+    const data = await res.json();
+    if (data.not_leaf) { showMsg('img-error', '🍃 ' + data.message, 'yellow'); return; }
+    if (data.error) { showMsg('img-error', '❌ ' + data.error, 'red'); return; }
+    renderResult('img-result', data);
+    addHistory(document.getElementById('img-preview').src, data);
+  } catch(err) {
+    document.getElementById('img-loading').style.display = 'none';
+    showMsg('img-error', '❌ Cannot connect to Flask. Make sure app.py is running.', 'red');
+  } finally {
+    // ✅ Re-enable button after prediction finishes
+    btn.disabled = false;
+    btn.innerHTML = '🔍 Analyze Leaf';
+  }
+}
+
+function showMsg(elId, msg, type) {
+  const el = document.getElementById(elId);
+  el.textContent = msg;
+  if (type === 'yellow') {
+    el.style.background = 'rgba(224,192,64,0.1)';
+    el.style.border = '1px solid rgba(224,192,64,0.5)';
+    el.style.color = '#e0c040';
+  } else {
+    el.style.background = 'rgba(224,82,82,0.08)';
+    el.style.border = '1px solid rgba(224,82,82,0.3)';
+    el.style.color = '#e05252';
+  }
+  el.style.display = 'block';
+}
+
+// ── CAMERA ──
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const video = document.getElementById('video-feed');
+    video.srcObject = cameraStream;
+    document.getElementById('cam-overlay').classList.add('hidden');
+    document.getElementById('cam-live-badge').style.display = 'flex';
+    document.getElementById('cam-start-btn').disabled = true;
+    document.getElementById('cam-start-btn').classList.add('active');
+    document.getElementById('cam-stop-btn').disabled = false;
+    document.getElementById('cam-capture-btn').disabled = false;
+    startAutoScan();
+  } catch(err) {
+    showMsg('cam-error', '❌ Camera access denied.', 'red');
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) { cameraStream.getTracks().forEach(t => t.stop()); cameraStream = null; }
+  clearInterval(cameraInterval); cameraInterval = null;
+  const video = document.getElementById('video-feed');
+  video.srcObject = null;
+  document.getElementById('cam-overlay').classList.remove('hidden');
+  document.getElementById('cam-live-badge').style.display = 'none';
+  document.getElementById('cam-start-btn').disabled = false;
+  document.getElementById('cam-start-btn').classList.remove('active');
+  document.getElementById('cam-stop-btn').disabled = true;
+  document.getElementById('cam-capture-btn').disabled = true;
+}
+
+function startAutoScan() {
+  clearInterval(cameraInterval);
+  const ms = parseInt(document.getElementById('scan-interval').value);
+  if (ms === 0) return;
+  cameraInterval = setInterval(captureFrame, ms);
+}
+
+function updateInterval() { if (cameraStream) startAutoScan(); }
+
+async function captureFrame() {
+  if (!cameraStream) return;
+  const video = document.getElementById('video-feed');
+  const canvas = document.getElementById('video-canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  await sendFrame(canvas.toDataURL('image/jpeg', 0.8), 'cam');
+}
+
+// ── VIDEO ──
+function handleVideoUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const vid = document.getElementById('uploaded-video');
+  vid.src = URL.createObjectURL(file);
+  vid.style.display = 'block';
+  document.getElementById('vid-overlay').classList.add('hidden');
+  document.getElementById('vid-scan-btn').disabled = false;
+}
+
+async function scanVideoFrame() {
+  const vid = document.getElementById('uploaded-video');
+  const canvas = document.getElementById('vid-canvas');
+  canvas.width = vid.videoWidth || 640;
+  canvas.height = vid.videoHeight || 480;
+  canvas.getContext('2d').drawImage(vid, 0, 0);
+  await sendFrame(canvas.toDataURL('image/jpeg', 0.8), 'vid');
+}
+
+function toggleVideoAuto() {
+  const btn = document.getElementById('vid-auto-btn');
+  if (videoAutoRunning) {
+    clearInterval(videoAutoInterval); videoAutoRunning = false;
+    btn.textContent = '⏵ Auto Scan'; btn.classList.remove('active');
+  } else {
+    const ms = parseInt(document.getElementById('vid-interval').value);
+    videoAutoInterval = setInterval(scanVideoFrame, ms);
+    videoAutoRunning = true;
+    btn.textContent = '⏹ Stop Auto'; btn.classList.add('active');
+  }
+}
+
+// ── SHARED FRAME SENDER ──
+async function sendFrame(dataUrl, prefix) {
+  document.getElementById(prefix + '-error').style.display = 'none';
+  document.getElementById(prefix + '-loading').style.display = 'block';
+  try {
+    const res = await fetch('/predict/frame', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({frame: dataUrl})
+    });
+    document.getElementById(prefix + '-loading').style.display = 'none';
+    const data = await res.json();
+    if (data.not_leaf) { showMsg(prefix + '-error', '🍃 ' + data.message, 'yellow'); return; }
+    if (data.error) { showMsg(prefix + '-error', '❌ ' + data.error, 'red'); return; }
+    document.getElementById(prefix + '-error').style.display = 'none';
+    renderResult(prefix + '-result', data);
+    if (prefix === 'cam') addHistory(dataUrl, data);
+  } catch(err) {
+    document.getElementById(prefix + '-loading').style.display = 'none';
+    showMsg(prefix + '-error', '❌ Network error.', 'red');
+  }
+}
+
+// ── RENDER RESULT ──
+function renderResult(elId, data) {
+  // always hide error when result renders
+  const prefix = elId.replace('-result','');
+  const errEl = document.getElementById(prefix+'-error');
+  if(errEl){ errEl.style.display='none'; errEl.textContent=''; }
+  const el = document.getElementById(elId);
+  const sevClass = {'None':'sev-none','Moderate':'sev-moderate','High':'sev-high','Critical':'sev-critical'}[data.severity] || 'sev-moderate';
+  el.className = 'result-card ' + (data.is_healthy ? 'healthy' : 'diseased');
+  el.innerHTML = `
+    <div class="result-header">
+      <div class="result-icon">${data.is_healthy ? '✅' : '⚠️'}</div>
+      <div class="result-title">
+        <h2>${data.is_healthy ? 'Plant is Healthy!' : 'Disease Detected'}</h2>
+        <p>${data.plant} • ${data.disease}</p>
+      </div>
+      <span class="severity-badge ${sevClass}">${data.severity} Risk</span>
+    </div>
+    <div class="result-body">
+      <div class="result-grid">
+        <div class="result-item"><label>🌱 Plant Species</label><span>${data.plant}</span></div>
+        <div class="result-item"><label>🦠 Condition</label><span>${data.disease}</span></div>
+      </div>
+      <div class="confidence-section">
+        <div class="conf-label"><span>Confidence Score</span><strong>${data.confidence}%</strong></div>
+        <div class="conf-bar"><div class="conf-fill" id="fill-${elId}" style="width:0%"></div></div>
+      </div>
+      <div class="treatment-box"><h4>💊 Recommended Action</h4><p>${data.treatment}</p></div>
+    </div>`;
+  el.style.display = 'block';
+  setTimeout(() => { const f = document.getElementById('fill-'+elId); if(f) f.style.width = data.confidence+'%'; }, 100);
+}
+
+// ── HISTORY ──
+function addHistory(imgSrc, data) {
+  history.unshift({ imgSrc, data });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const grid = document.getElementById('history-grid');
+  const empty = document.getElementById('history-empty');
+  if (history.length === 0) { empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  grid.innerHTML = history.map((h, i) => `
+    <div class="history-item" onclick="showHistoryResult(${i})">
+      <img src="${h.imgSrc}" alt="scan"/>
+      <div class="history-item-info">
+        <div class="plant">${h.data.plant}</div>
+        <div class="disease">${h.data.disease}</div>
+        <div class="conf">${h.data.confidence}% confidence</div>
+      </div>
+    </div>`).join('');
+}
+
+function showHistoryResult(i) { switchTab('image'); scrollToDetect(); renderResult('img-result', history[i].data); }
+function clearHistory() { history = []; renderHistory(); }
+function showLoading(prefix, show) { document.getElementById(prefix+'-loading').style.display = show?'block':'none'; }
+function hideResult(prefix) { document.getElementById(prefix+'-result').style.display = 'none'; }
+function showError(prefix, msg) { showMsg(prefix+'-error', '❌ '+msg, 'red'); }
+function hideError(prefix) { const el = document.getElementById(prefix+'-error'); el.style.display='none'; el.textContent=''; }
+
+// Drag and drop
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) {
+    document.getElementById('img-file').files = e.dataTransfer.files;
+    handleImageUpload({ target: { files: [file] } });
+  }
+});
+</script>
+</body>
+</html>
